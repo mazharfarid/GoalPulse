@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">GoalPulse</string>
+    <string name="sport_term">كرة القدم</string>
+    <string name="nav_matches">المباريات</string>
+    <string name="nav_leagues">الدوريات</string>
+    <string name="nav_news">الأخبار</string>
+    <string name="nav_profile">حسابي</string>
+    <string name="live_now">مباشر</string>
+    <string name="continue_as_guest">المتابعة كضيف</string>
+    <string name="onboarding_subtitle">تابع دورياتك وأنديتك المفضلة للحصول على النتائج المباشرة والتنبيهات والأخبار العاجلة.</string>
+    <string name="widget_description">شريط نتائج مباشر لفريقك المفضل.</string>
+    <string name="trademark_disclaimer">تطبيق مستقل وغير رسمي. غير تابع أو معتمد من FIFA أو UEFA أو الدوري الإنجليزي الممتاز أو أي نادٍ.</string>
+</resources>
+

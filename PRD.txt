@@ -1,0 +1,69 @@
+Product Requirements Document (PRD)Product Concept: High-Retention Football Live Score, Schedules, Stats, Verified Highlights & Trending News AppPlatform: Android (Kotlin + Jetpack Compose + Material 3)Backend: Supabase (Auth, PostgreSQL, Edge Functions, pg_cron, Realtime)Notifications: Firebase Cloud Messaging (FCM)Monetization: Google AdMob + Optional Ad-Free Pro Subscription (Google Play Billing)Target Markets: United Kingdom (UK), Europe, United States (USA), Saudi Arabia (KSA), Global1. Live Video Streaming Policy & Legal Data ArchitectureCan we stream live match video? No. Unauthorized live broadcast streams (Premier League, Champions League, La Liga, etc.) trigger instant DMCA strikes and permanent Google Play Console suspension.Legal, High-Retention Alternative:Real-Time Live Scores + Match Momentum + Play-by-Play CommentaryVerified Video Highlights & Goal Clips (via official embeds)Primary Sports Data APIs:API-Football (by API-Sports): 1,200+ competitions, live scores, fixtures, standings, lineups, stats, odds.Highlightly Football API: Live scores + verified video highlights (goals, saves, red cards).Caching Rule (Cost Optimization): Never call third-party APIs directly from the Android app. Use Supabase Edge Functions + pg_cron to sync active matches into PostgreSQL every 1–2 minutes; all Android users read exclusively from Supabase.2. Google Play ASO (App Store Optimization / SEO) StrategyTo rank near the top on Google Play Console across the UK, Europe, USA, and KSA, target both Football (UK/EU/KSA) and Soccer (USA) terminology naturally.A. Primary High-Volume Keywordslive football scoressoccer live scorefootball results & fixtures   premier league live scoreschampions league livefootball match schedulefootball news & transferssaudi pro league scores (KSA growth hook)B. Secondary / Long-Tail Keywords (Easier to Rank Fast)real-time goal alerts   football lineups and statssoccer standings & tables   match highlights and goalsmls live scores and schedulefootball predictions & polls   head to head football stats   where to watch football liveC. Recommended Google Play Store Listing MetadataApp Title (Max 30 chars): <BrandName>: Live Football or <BrandName> - Live ScoresShort Description (Max 80 chars): Live football & soccer scores, fixtures, standings, goal alerts & trending news.Full Description Rules:Place primary keywords naturally in the first 2 sentences.Use clean bullet sections for Live Scores, Leagues Covered, Match Stats & Lineups, Breaking Football News, and Smart Goal Alerts.   Avoid keyword stuffing (Google Play penalizes repetitive lists).Localization: Create separate store listings for en-GB (UK) ("Football"), en-US (USA) ("Soccer"), and ar (KSA/MENA) ("كرة القدم / نتائج مباشرة").3. Automated 4-Hour Google Trends & Top-Source News Engine (New Core Feature)This system automatically discovers what football topics are spiking in the USA, UK, and Europe every 4 hours, fetches authoritative articles from top publishers, and populates the app's Trending News feed without manual editing.How It Works (Every 4 Hours via Supabase pg_cron + Edge Function)Trend Discovery (Regions: US, GB, ES, DE, IT, FR):Runs every 4 hours (0 */4 * * *).Note on Google Trends Access: Since Google's official Trends API is still an application-gated alpha and pytrends is archived, use Google Trends public RSS feeds ([https://trends.google.com/trending/rss?geo=GB](https://trends.google.com/trending/rss?geo=GB), geo=US, etc.) or a maintained commercial scraper/Trends API actor.Football Topic Filtering:Filter trending queries against a curated dictionary stored in Supabase (club names, top players, managers, league names, "Premier League", "Champions League", "MLS", "transfer", "goal", "injury", "red card").Discard non-football trends (e.g., NFL/American football in the US using negative keywords like NFL, touchdown, quarterback, Super Bowl).Top-Source Article Fetch:For each verified trending football topic, query trusted RSS feeds / News APIs (BBC Sport Football, Sky Sports, ESPN Soccer, The Guardian Football, Goal.com, Fabrizio Romano / top transfer wires) to retrieve the headline, summary snippet, image URL, source name, and canonical article link.Legal Safety: Never copy-paste full copyrighted articles. Display the headline, 2-sentence summary, thumbnail, source badge, and open the full story via an in-app Custom Tab / WebView pointing to the original publisher URL (attribution + zero copyright risk).Deduplication & Database Sync:Hash the source_url / normalized title so the same story is never inserted twice.Tag each article with region (US, UK, EU), is_trending = true, trend_score, and expires_at (auto-demote after 24–48 hours to keep the feed fresh).4. Core Features & User ExperienceA. Authentication & Personalization (Supabase Auth)Guest Mode: Users can browse live scores and news immediately without forced login (maximizes retention & Play Store ratings).Google Sign-In & Email/Password: Required only to sync favorites, vote in prediction polls, and appear on leaderboards.Onboarding: Pick Favorite Teams & Leagues + auto-detect local timezone & country.B. Match Center (Live, Upcoming & Results)Target Leagues: Premier League, UEFA Champions League, Europa League, La Liga, Serie A, Bundesliga, Ligue 1, Saudi Pro League (KSA), MLS (USA), International Tournaments.Timezone Intelligence: Automatic conversion of kickoff_utc to user local time (UK/EU/US/KSA).Match Detail Tabs:Summary / Timeline: Live clock, goals, assists, yellow/red cards, VAR decisions, substitutions.Lineups: Confirmed/predicted formations, starting XI, bench, injuries.Stats: Possession, shots on target, corners, fouls, offsides, xG (when available).H2H (Head-to-Head): Last 5 meetings and current form (W-W-L-D-W).Where to Watch: Country-based official broadcaster text label (e.g., UK: Sky Sports, USA: Peacock, KSA: SSC) — no illegal stream links.C. Standings, Top Scorers & HighlightsLive league tables (Points, Played, W/D/L, GD, Form).Top scorers & assists leaderboard.Verified post-match video highlight clips (official embeds).D. Smart Push Notifications (FCM + Supabase)Per-match and per-team toggles for: Lineup Announced, Kick-off, Goal, Red Card, and Full-Time.Optional "Breaking Trending News" alert (max 1–2 per day for major US/UK/EU spikes so users never mute the app).E. High-Engagement DifferentiatorsMatch Prediction Polls: 1-tap Home / Draw / Away vote before kickoff with weekly/monthly global leaderboard points.Live Emoji Reactions: Supabase Realtime bar (⚽, 🔥, 😡, VAR?) inside live match rooms.Android Home Screen Widget (Jetpack Glance): Live score ticker for the user's favorite team.Multi-Language Support: English (en-GB / en-US) + Arabic RTL (ar) for KSA/MENA traffic.5. Supabase Database Schema (PostgreSQL)SQL-- User profiles & preferences
+users_profile (
+  id UUID PRIMARY KEY REFERENCES auth.users,
+  display_name TEXT,
+  country_code TEXT,
+  preferred_lang TEXT DEFAULT 'en',
+  is_pro BOOLEAN DEFAULT false,
+  fcm_token TEXT,
+  created_at TIMESTAMPTZ DEFAULT now()
+)
+
+-- Followed teams, leagues, or matches
+user_favorites (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES auth.users ON DELETE CASCADE,
+  entity_type TEXT CHECK (entity_type IN ('team','league','match')),
+  entity_id INT NOT NULL,
+  UNIQUE(user_id, entity_type, entity_id)
+)
+
+-- Cached fixtures & live scores
+fixtures_cache (
+  fixture_id INT PRIMARY KEY,
+  league_id INT NOT NULL,
+  season INT NOT NULL,
+  kickoff_utc TIMESTAMPTZ NOT NULL,
+  status TEXT,
+  home_team JSONB,
+  away_team JSONB,
+  score_json JSONB,
+  events_json JSONB,
+  stats_json JSONB,
+  lineups_json JSONB,
+  updated_at TIMESTAMPTZ DEFAULT now()
+)
+
+-- Cached league standings
+standings_cache (
+  league_id INT,
+  season INT,
+  table_json JSONB,
+  updated_at TIMESTAMPTZ DEFAULT now(),
+  PRIMARY KEY (league_id, season)
+)
+
+-- Prediction polls
+match_polls (
+  fixture_id INT NOT NULL,
+  user_id UUID REFERENCES auth.users ON DELETE CASCADE,
+  vote TEXT CHECK (vote IN ('home','draw','away')),
+  created_at TIMESTAMPTZ DEFAULT now(),
+  PRIMARY KEY (fixture_id, user_id)
+)
+
+-- Automated 4-hour Google Trends + News table
+news_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  summary TEXT,
+  image_url TEXT,
+  source_name TEXT NOT NULL,
+  source_url TEXT UNIQUE NOT NULL,
+  trend_keyword TEXT,
+  region TEXT, -- 'US', 'UK', 'EU', 'GLOBAL'
+  is_trending BOOLEAN DEFAULT false,
+  published_at TIMESTAMPTZ,
+  fetched_at TIMESTAMPTZ DEFAULT now()
+)
+6. Monetization Strategy (High-eCPM Markets: US, UK, EU, KSA)Google AdMob:Banner Ads: Bottom of Fixtures, Standings, and News screens.Native Ads: Inserted every 6–8 cards in the News feed and Match list.Interstitial Ads: Triggered on exit from Match Detail or News reader (frequency-capped: max 1 every 3–4 minutes).Rewarded Ads: Unlock extra historical H2H stats or bonus poll streak protection.Pro Subscription (Google Play Billing):Ad-Free Experience at $2.99/month or $19.99/year.7. Compliance & Play Console ReadinessEU GDPR & UK Consent: Integrate Google UMP SDK with AdMob before requesting ads in EEA/UK.Account Deletion Requirement: Mandatory in-app "Delete Account" flow + public web deletion URL and Privacy Policy URL.Trademark Disclaimer: Include in the Play Store description and About screen: "Independent, unofficial app. Not affiliated with or endorsed by FIFA, UEFA, Premier League, or any club."   Anti-Spam / Attribution: Always display publisher name and link out to the original article URL for trending news stories.

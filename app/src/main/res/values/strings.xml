@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">GoalPulse</string>
+    <string name="sport_term">Football</string>
+    <string name="nav_matches">Matches</string>
+    <string name="nav_leagues">Leagues</string>
+    <string name="nav_news">Trending</string>
+    <string name="nav_profile">Profile</string>
+    <string name="live_now">LIVE</string>
+    <string name="continue_as_guest">Continue as Guest</string>
+    <string name="onboarding_subtitle">Follow your favorite football leagues &amp; clubs for real-time scores, alerts &amp; news.</string>
+    <string name="widget_description">Live football score ticker for your favorite team.</string>
+    <string name="trademark_disclaimer">Independent, unofficial app. Not affiliated with or endorsed by FIFA, UEFA, Premier League, or any club.</string>
+</resources>
+

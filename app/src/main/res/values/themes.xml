@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.GoalPulse" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#090E13</item>
+        <item name="android:statusBarColor">#090E13</item>
+        <item name="android:navigationBarColor">#090E13</item>
+    </style>
+</resources>
+
