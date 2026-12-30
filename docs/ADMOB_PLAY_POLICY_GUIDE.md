@@ -28,7 +28,7 @@ Your production AdMob IDs are stored in gitignored `local.properties` and inject
 
 ## 3. Google Play Console Subscription Setup (Google Pay Checkout)
 
-> **Android Package Name (`applicationId`):** `com.mazharfarid.goalpulse`
+> **Android Package Name (`applicationId`):** `com.mazharfarid.goalpulse.app`
 
 Open **Google Play Console → GoalPulse → Monetize with Play → Products → Subscriptions → Create subscription**:
 

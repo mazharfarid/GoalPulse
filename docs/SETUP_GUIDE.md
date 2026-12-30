@@ -77,7 +77,7 @@ $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## 6. AdMob & Google Play Billing (Google Pay)
-See [ADMOB_PLAY_POLICY_GUIDE.md](ADMOB_PLAY_POLICY_GUIDE.md) for your live AdMob IDs, `web/app-ads.txt`, and Google Play Console subscription IDs (`com.mazharfarid.goalpulse` → `goalpulse_pro` with base plans `pro-1-month` \$1, `pro-6-months` \$5, `pro-12-months` \$10).
+See [ADMOB_PLAY_POLICY_GUIDE.md](ADMOB_PLAY_POLICY_GUIDE.md) for your live AdMob IDs, `web/app-ads.txt`, and Google Play Console subscription IDs (`com.mazharfarid.goalpulse.app` → `goalpulse_pro` with base plans `pro-1-month` \$1, `pro-6-months` \$5, `pro-12-months` \$10).
 
 ## 7. Branded 4-Digit GoalPulse Email OTP Verification
 Deploy migration `20261229000005_email_otp_verification.sql` and the two OTP Edge Functions:

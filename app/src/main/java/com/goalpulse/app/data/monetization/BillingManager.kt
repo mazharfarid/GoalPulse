@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * 3-Tier Ad-Free Subscription Plans for Google Play Billing (Google Pay, Cards, Play Balance):
  *
- * Package Name: com.mazharfarid.goalpulse
+ * Package Name: com.mazharfarid.goalpulse.app
  * Primary Subscription Product ID: "goalpulse_pro"
  *   - Base Plan 1: "pro-1-month"  -> $1.00 / 1 Month  (P1M)
  *   - Base Plan 2: "pro-6-months" -> $5.00 / 6 Months (P6M)
@@ -81,6 +81,7 @@ class BillingManager(
 
     private val billingClient: BillingClient = BillingClient.newBuilder(context)
         .setListener(this)
+        .enableAutoServiceReconnection()
         .enablePendingPurchases(
             PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()
         )
@@ -121,9 +122,10 @@ class BillingManager(
             )
             .build()
 
-        billingClient.queryProductDetailsAsync(params) { result, details ->
+        billingClient.queryProductDetailsAsync(params) { result, queryProductDetailsResult ->
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                productDetailsMap = details.associateBy { it.productId }
+                productDetailsMap = queryProductDetailsResult.productDetailsList
+                    .associateBy { it.productId }
                 val prices = mutableMapOf<ProPlan, String>()
                 ProPlan.entries.forEach { plan ->
                     val resolved = resolveProductAndOffer(plan)
