@@ -48,7 +48,10 @@ import com.goalpulse.app.ui.screens.LeaguesScreen
 import com.goalpulse.app.ui.screens.MatchDetailScreen
 import com.goalpulse.app.ui.screens.MatchesScreen
 import com.goalpulse.app.ui.screens.OnboardingScreen
+import com.goalpulse.app.ui.screens.OtpVerificationScreen
 import com.goalpulse.app.ui.screens.ProfileScreen
+import com.goalpulse.app.ui.screens.SignInScreen
+import com.goalpulse.app.ui.screens.SignUpScreen
 import com.goalpulse.app.ui.screens.TrendingNewsScreen
 import com.goalpulse.app.ui.theme.GoalPulseTheme
 import com.goalpulse.app.ui.viewmodel.GoalPulseViewModel
@@ -155,6 +158,12 @@ private fun MainScaffold(
         }
     }
 
+    LaunchedEffect(state.prefs.pendingVerificationEmail) {
+        if (state.prefs.pendingVerificationEmail != null && currentRoute != "auth/verify-otp") {
+            navController.navigate("auth/verify-otp") { launchSingleTop = true }
+        }
+    }
+
     val showBottomBar = tabs.any { it.route == currentRoute }
 
     Scaffold(
@@ -238,12 +247,86 @@ private fun MainScaffold(
                     onThemeChange = viewModel::setThemeMode,
                     onNotificationPrefsChange = viewModel::updateNotificationPrefs,
                     onTogglePro = viewModel::setPro,
-                    onSignIn = viewModel::signIn,
-                    onSignUp = viewModel::signUp,
+                    onOpenSignIn = { navController.navigate("auth/signin") },
+                    onOpenSignUp = { navController.navigate("auth/signup") },
+                    onOpenVerifyOtp = { navController.navigate("auth/verify-otp") },
                     onSignOut = viewModel::signOut,
                     onDeleteAccount = viewModel::deleteAccount,
                     onEditFavorites = onEditFavorites,
                     onClearFeedback = viewModel::clearAuthFeedback
+                )
+            }
+            composable("auth/signin") {
+                SignInScreen(
+                    state = state,
+                    onBack = { navController.popBackStack() },
+                    onNavigateToSignUp = {
+                        navController.navigate("auth/signup") {
+                            popUpTo("auth/signin") { inclusive = true }
+                        }
+                    },
+                    onSubmitSignIn = { email, password ->
+                        viewModel.submitSignIn(email, password) {
+                            navController.navigate("profile") {
+                                popUpTo("matches") { saveState = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onSubmitSso = { email, name ->
+                        viewModel.submitSsoSignIn("google", email, name) {
+                            navController.navigate("auth/verify-otp") {
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onClearError = viewModel::clearAuthError
+                )
+            }
+            composable("auth/signup") {
+                SignUpScreen(
+                    state = state,
+                    onBack = { navController.popBackStack() },
+                    onNavigateToSignIn = {
+                        navController.navigate("auth/signin") {
+                            popUpTo("auth/signup") { inclusive = true }
+                        }
+                    },
+                    onSubmitSignUp = { fullName, email, password ->
+                        viewModel.submitSignUp(fullName, email, password) {
+                            navController.navigate("auth/verify-otp") {
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onSubmitSso = { email, name ->
+                        viewModel.submitSsoSignIn("google", email, name) {
+                            navController.navigate("auth/verify-otp") {
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onClearError = viewModel::clearAuthError
+                )
+            }
+            composable("auth/verify-otp") {
+                OtpVerificationScreen(
+                    state = state,
+                    onBack = {
+                        navController.navigate("auth/signup") {
+                            popUpTo("auth/verify-otp") { inclusive = true }
+                        }
+                    },
+                    onVerifyCode = { code ->
+                        viewModel.submitOtpCode(code) {
+                            navController.navigate("matches") {
+                                popUpTo("matches") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onResendCode = viewModel::resendOtp,
+                    onClearError = viewModel::clearAuthError
                 )
             }
             composable(

@@ -1,5 +1,6 @@
 package com.goalpulse.app.data.remote
 
+import com.goalpulse.app.BuildConfig
 import com.goalpulse.app.core.model.BroadcasterInfo
 import com.goalpulse.app.core.model.Fixture
 import com.goalpulse.app.core.model.FixtureStatus
@@ -40,9 +41,30 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.put
+import java.security.SecureRandom
+
+data class OtpSendResult(
+    val email: String,
+    val sentViaEmail: Boolean,
+    val devPreviewCode: String? = null,
+    val message: String
+)
+
+@Serializable
+private data class OtpFunctionResponseDto(
+    val ok: Boolean = false,
+    val sentViaEmail: Boolean = false,
+    val previewCode: String? = null,
+    val message: String? = null,
+    val error: String? = null,
+    val verified: Boolean = false
+)
 
 data class RealtimeNotificationEvent(
     val title: String,
@@ -145,6 +167,9 @@ class FootballRepository {
 
     private val _reactions = MutableStateFlow(DemoFootballDataSource.initialReactions())
     val reactions: Flow<Map<Int, ReactionCounts>> = _reactions.asStateFlow()
+
+    // Debug-only fallback OTP cache when send-otp Edge Function is not yet deployed
+    private val debugOtpCache = mutableMapOf<String, String>()
 
     private inline fun <reified T> decodeOrDefault(element: JsonElement?, fallback: T): T {
         if (element == null) return fallback
@@ -415,20 +440,124 @@ class FootballRepository {
                 this.email = email
                 this.password = password
             }
-            client.auth.currentUserOrNull()?.email?.substringBefore("@") ?: "GoalPulse Fan"
+            val user = client.auth.currentUserOrNull()
+            val metaName = user?.userMetadata?.get("full_name")?.toString()?.trim('"')
+            metaName?.takeIf { it.isNotBlank() }
+                ?: user?.email?.substringBefore("@")
+                ?: "GoalPulse Fan"
         }
     }
 
-    suspend fun signUpWithEmail(email: String, password: String): Result<String> {
+    suspend fun signUpWithEmail(
+        displayName: String,
+        email: String,
+        password: String
+    ): Result<OtpSendResult> {
+        val cleanName = displayName.trim().ifBlank { email.substringBefore("@").ifBlank { "GoalPulse Fan" } }
+        val cleanEmail = email.trim().lowercase()
         val client = SupabaseClientProvider.client
-            ?: return Result.success(email.substringBefore("@").ifBlank { "GoalPulse Fan" })
-        return runCatching {
-            client.auth.signUpWith(Email) {
-                this.email = email
-                this.password = password
+        if (client != null) {
+            val signUpAttempt = runCatching {
+                client.auth.signUpWith(Email) {
+                    this.email = cleanEmail
+                    this.password = password
+                    data = buildJsonObject { put("full_name", cleanName) }
+                }
             }
-            email.substringBefore("@").ifBlank { "GoalPulse Fan" }
+            if (signUpAttempt.isFailure) {
+                val msg = signUpAttempt.exceptionOrNull()?.message.orEmpty()
+                // Ignore "already registered" only if not strictly fatal? Surface cleanly.
+                if (msg.isNotBlank()) return Result.failure(signUpAttempt.exceptionOrNull()!!)
+            }
         }
+        return requestGoalPulseOtp(cleanEmail, cleanName, "email")
+    }
+
+    suspend fun requestGoalPulseOtp(
+        email: String,
+        displayName: String,
+        authProvider: String
+    ): Result<OtpSendResult> {
+        val cleanEmail = email.trim().lowercase()
+        val cleanName = displayName.trim().ifBlank { "GoalPulse Fan" }
+        val client = SupabaseClientProvider.client
+
+        if (client != null) {
+            val remote = runCatching {
+                val payload = buildJsonObject {
+                    put("email", cleanEmail)
+                    put("displayName", cleanName)
+                    put("authProvider", authProvider)
+                }
+                val response = client.functions.invoke("send-otp", body = payload)
+                val parsed = runCatching {
+                    lenientJson.decodeFromString<OtpFunctionResponseDto>(response.bodyAsText())
+                }.getOrNull()
+                if (parsed?.ok == true) {
+                    OtpSendResult(
+                        email = cleanEmail,
+                        sentViaEmail = parsed.sentViaEmail,
+                        devPreviewCode = if (BuildConfig.DEBUG) parsed.previewCode else null,
+                        message = parsed.message ?: "We sent a 4-digit verification code from GoalPulse to $cleanEmail."
+                    )
+                } else {
+                    throw IllegalStateException(parsed?.error ?: "Could not send verification code right now.")
+                }
+            }
+            if (remote.isSuccess) return remote
+            if (!BuildConfig.DEBUG) return Result.failure(remote.exceptionOrNull()!!)
+        }
+
+        // Debug-only fallback so developers can test the full 4-digit OTP screen before deploying Resend/Brevo
+        if (BuildConfig.DEBUG) {
+            val generated = (1000 + SecureRandom().nextInt(9000)).toString()
+            debugOtpCache[cleanEmail] = generated
+            return Result.success(
+                OtpSendResult(
+                    email = cleanEmail,
+                    sentViaEmail = false,
+                    devPreviewCode = generated,
+                    message = "Debug preview: Deploy send-otp with RESEND_API_KEY to send live GoalPulse emails."
+                )
+            )
+        }
+        return Result.failure(IllegalStateException("Verification service unavailable. Please try again."))
+    }
+
+    suspend fun verifyGoalPulseOtp(email: String, code: String): Result<Unit> {
+        val cleanEmail = email.trim().lowercase()
+        val cleanCode = code.trim()
+        val client = SupabaseClientProvider.client
+
+        // Check debug fallback first when testing offline/pre-deploy
+        if (BuildConfig.DEBUG && debugOtpCache[cleanEmail] != null) {
+            return if (debugOtpCache[cleanEmail] == cleanCode) {
+                debugOtpCache.remove(cleanEmail)
+                Result.success(Unit)
+            } else {
+                Result.failure(IllegalArgumentException("Incorrect 4-digit code. Please check and try again."))
+            }
+        }
+
+        if (client != null) {
+            return runCatching {
+                val payload = buildJsonObject {
+                    put("email", cleanEmail)
+                    put("code", cleanCode)
+                }
+                val response = client.functions.invoke("verify-otp", body = payload)
+                val parsed = runCatching {
+                    lenientJson.decodeFromString<OtpFunctionResponseDto>(response.bodyAsText())
+                }.getOrNull()
+                if (parsed?.ok == true || parsed?.verified == true) {
+                    Unit
+                } else {
+                    throw IllegalArgumentException(parsed?.error ?: "Invalid or expired verification code.")
+                }
+            }
+        }
+
+        return Result.failure(IllegalStateException("Unable to verify code right now."))
     }
 
     suspend fun signOut() {

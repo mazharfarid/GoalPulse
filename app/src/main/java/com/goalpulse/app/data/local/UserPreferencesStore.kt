@@ -38,6 +38,8 @@ data class StoredPrefs(
     val localUserName: String = "Guest Fan",
     val localUserEmail: String? = null,
     val localSignedIn: Boolean = false,
+    val isEmailVerified: Boolean = false,
+    val pendingVerificationEmail: String? = null,
     val localPredictionPoints: Int = 120,
     val localPredictionStreak: Int = 3
 )
@@ -59,6 +61,8 @@ class UserPreferencesStore(private val context: Context) {
         val NOTIF_JSON = stringPreferencesKey("notif_prefs_json")
         val POLL_VOTES_JSON = stringPreferencesKey("poll_votes_json")
         val LOCAL_SIGNED_IN = booleanPreferencesKey("local_signed_in")
+        val LOCAL_EMAIL_VERIFIED = booleanPreferencesKey("local_email_verified")
+        val LOCAL_PENDING_EMAIL = stringPreferencesKey("local_pending_verification_email")
         val LOCAL_USER_NAME = stringPreferencesKey("local_user_name")
         val LOCAL_USER_EMAIL = stringPreferencesKey("local_user_email")
         val LOCAL_POINTS = stringPreferencesKey("local_points")
@@ -99,6 +103,8 @@ class UserPreferencesStore(private val context: Context) {
             notificationPrefs = notif,
             localPollVotes = votes,
             localSignedIn = p[Keys.LOCAL_SIGNED_IN] ?: false,
+            isEmailVerified = p[Keys.LOCAL_EMAIL_VERIFIED] ?: false,
+            pendingVerificationEmail = p[Keys.LOCAL_PENDING_EMAIL],
             localUserName = p[Keys.LOCAL_USER_NAME] ?: "Guest Fan",
             localUserEmail = p[Keys.LOCAL_USER_EMAIL],
             localPredictionPoints = p[Keys.LOCAL_POINTS]?.toIntOrNull() ?: 120,
@@ -214,12 +220,38 @@ class UserPreferencesStore(private val context: Context) {
             p[Keys.LOCAL_SIGNED_IN] = signedIn
             p[Keys.LOCAL_USER_NAME] = displayName
             if (email != null) p[Keys.LOCAL_USER_EMAIL] = email else p.remove(Keys.LOCAL_USER_EMAIL)
+            if (!signedIn) {
+                p[Keys.LOCAL_EMAIL_VERIFIED] = false
+                p.remove(Keys.LOCAL_PENDING_EMAIL)
+            }
+        }
+    }
+
+    suspend fun setPendingVerification(email: String, displayName: String) {
+        context.dataStore.edit { p ->
+            p[Keys.LOCAL_SIGNED_IN] = false
+            p[Keys.LOCAL_EMAIL_VERIFIED] = false
+            p[Keys.LOCAL_PENDING_EMAIL] = email
+            p[Keys.LOCAL_USER_NAME] = displayName
+            p[Keys.LOCAL_USER_EMAIL] = email
+        }
+    }
+
+    suspend fun markEmailVerified(displayName: String, email: String) {
+        context.dataStore.edit { p ->
+            p[Keys.LOCAL_SIGNED_IN] = true
+            p[Keys.LOCAL_EMAIL_VERIFIED] = true
+            p.remove(Keys.LOCAL_PENDING_EMAIL)
+            p[Keys.LOCAL_USER_NAME] = displayName
+            p[Keys.LOCAL_USER_EMAIL] = email
         }
     }
 
     suspend fun clearAccountData() {
         context.dataStore.edit { p ->
             p[Keys.LOCAL_SIGNED_IN] = false
+            p[Keys.LOCAL_EMAIL_VERIFIED] = false
+            p.remove(Keys.LOCAL_PENDING_EMAIL)
             p[Keys.LOCAL_USER_NAME] = "Guest Fan"
             p.remove(Keys.LOCAL_USER_EMAIL)
             p.remove(Keys.POLL_VOTES_JSON)

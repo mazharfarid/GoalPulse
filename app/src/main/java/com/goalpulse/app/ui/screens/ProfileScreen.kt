@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -36,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.goalpulse.app.BuildConfig
@@ -78,15 +77,15 @@ fun ProfileScreen(
     onThemeChange: (AppThemeMode) -> Unit,
     onNotificationPrefsChange: (NotificationPreferences) -> Unit,
     onTogglePro: (Boolean) -> Unit,
-    onSignIn: (String, String) -> Unit,
-    onSignUp: (String, String) -> Unit,
+    onOpenSignIn: () -> Unit,
+    onOpenSignUp: () -> Unit,
+    onOpenVerifyOtp: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
     onEditFavorites: () -> Unit,
     onClearFeedback: () -> Unit
 ) {
     val activity = LocalContext.current as? Activity
-    var showAuthDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showProSheet by remember { mutableStateOf(false) }
@@ -124,53 +123,85 @@ fun ProfileScreen(
 
         // Account Card
         item {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
                     .background(MaterialTheme.colorScheme.surface)
                     .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
                     .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(
-                    modifier = Modifier.size(50.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Person, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (prefs.localSignedIn) prefs.localUserName else "Guest Fan",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (prefs.localSignedIn) prefs.localUserEmail ?: "Synced with Supabase" else "Sign in to sync favorites & polls",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "${prefs.localPredictionPoints} pts • 🔥 ${prefs.localPredictionStreak} streak",
-                        color = TrophyGold,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                }
-                if (prefs.localSignedIn) {
-                    OutlinedButton(onClick = onSignOut, shape = RoundedCornerShape(12.dp)) {
-                        Text("Sign Out", fontSize = 11.sp)
-                    }
-                } else {
-                    Button(
-                        onClick = { showAuthDialog = true },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(50.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("Sign In", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Rounded.Person, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = if (prefs.localSignedIn) prefs.localUserName else "Guest Fan",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (prefs.localSignedIn && prefs.isEmailVerified) {
+                                Icon(Icons.Rounded.VerifiedUser, contentDescription = "Verified", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        Text(
+                            text = when {
+                                prefs.pendingVerificationEmail != null -> "Verify ${prefs.pendingVerificationEmail}"
+                                prefs.localSignedIn -> prefs.localUserEmail ?: "Verified GoalPulse Account"
+                                else -> "Sign in or create an account to sync favorites & polls"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "${prefs.localPredictionPoints} pts • 🔥 ${prefs.localPredictionStreak} streak",
+                            color = TrophyGold,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                    if (prefs.localSignedIn) {
+                        OutlinedButton(onClick = onSignOut, shape = RoundedCornerShape(12.dp)) {
+                            Text("Sign Out", fontSize = 11.sp)
+                        }
+                    }
+                }
+
+                if (prefs.pendingVerificationEmail != null) {
+                    Button(
+                        onClick = onOpenVerifyOtp,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = TrophyGold, contentColor = Color(0xFF281A00)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Enter 4-Digit Code to Unlock Full Access", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                    }
+                } else if (!prefs.localSignedIn) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = onOpenSignIn,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Sign In", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenSignUp,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Create Account", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -343,14 +374,6 @@ fun ProfileScreen(
             }
         }
         item { Spacer(Modifier.height(12.dp)) }
-    }
-
-    if (showAuthDialog) {
-        AuthDialog(
-            onDismiss = { showAuthDialog = false },
-            onSignIn = { e, p -> onSignIn(e, p); showAuthDialog = false },
-            onSignUp = { e, p -> onSignUp(e, p); showAuthDialog = false }
-        )
     }
 
     if (showDeleteDialog) {
@@ -560,41 +583,5 @@ private fun ToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean
         Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
-}
-
-@Composable
-private fun AuthDialog(
-    onDismiss: () -> Unit,
-    onSignIn: (String, String) -> Unit,
-    onSignUp: (String, String) -> Unit
-) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var isSignUp by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (isSignUp) "Create GoalPulse Account" else "Sign In to GoalPulse") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Sync favorites, polls, and climb the global leaderboard.", style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
-                TextButton(onClick = { isSignUp = !isSignUp }) {
-                    Text(if (isSignUp) "Already have an account? Sign In" else "New here? Create Account")
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (email.contains("@") && password.length >= 6) {
-                        if (isSignUp) onSignUp(email, password) else onSignIn(email, password)
-                    }
-                }
-            ) { Text(if (isSignUp) "Sign Up" else "Sign In") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
 }
 

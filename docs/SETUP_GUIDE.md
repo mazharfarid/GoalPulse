@@ -78,3 +78,13 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## 6. AdMob & Google Play Billing (Google Pay)
 See [ADMOB_PLAY_POLICY_GUIDE.md](ADMOB_PLAY_POLICY_GUIDE.md) for your live AdMob IDs, `web/app-ads.txt`, and Google Play Console subscription IDs (`com.mazharfarid.goalpulse` → `goalpulse_pro` with base plans `pro-1-month` \$1, `pro-6-months` \$5, `pro-12-months` \$10).
+
+## 7. Branded 4-Digit GoalPulse Email OTP Verification
+Deploy migration `20261229000005_email_otp_verification.sql` and the two OTP Edge Functions:
+```powershell
+supabase db push
+supabase secrets set RESEND_API_KEY="re_YOUR_KEY" OTP_FROM_EMAIL="GoalPulse <noreply@yourdomain.com>"
+supabase functions deploy send-otp
+supabase functions deploy verify-otp
+```
+*(Alternatively, set `BREVO_API_KEY` instead of `RESEND_API_KEY`. In debug builds without an email key deployed yet, the app shows a `DEV TEST CODE` chip on the 4-digit verification screen so you can test the full flow end-to-end.)*

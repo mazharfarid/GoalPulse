@@ -28,6 +28,8 @@ import com.goalpulse.app.data.notifications.GoalPulseMessagingService
 import com.goalpulse.app.data.remote.DemoFootballDataSource
 import com.goalpulse.app.data.remote.FootballRepository
 import com.goalpulse.app.widget.FavoriteTeamWidget
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,7 +57,14 @@ data class GoalPulseUiState(
     val searchQuery: String = "",
     val selectedStandingsLeagueId: Int = 39,
     val selectedNewsRegion: NewsRegion = NewsRegion.ALL,
-    val authFeedback: String? = null
+    val authFeedback: String? = null,
+    val authLoading: Boolean = false,
+    val authError: String? = null,
+    val otpDevPreviewCode: String? = null,
+    val otpResendCooldownSec: Int = 0,
+    val pendingAuthEmail: String? = null,
+    val pendingAuthName: String? = null,
+    val pendingAuthProvider: String = "email"
 )
 
 class GoalPulseViewModel(
@@ -68,6 +77,7 @@ class GoalPulseViewModel(
         GoalPulseUiState(isSupabaseLive = repository.isSupabaseLive)
     )
     val uiState: StateFlow<GoalPulseUiState> = _uiState.asStateFlow()
+    private var otpTimerJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -285,35 +295,193 @@ class GoalPulseViewModel(
         }
     }
 
-    fun signIn(email: String, password: String) {
-        viewModelScope.launch {
-            val res = repository.signInWithEmail(email.trim(), password)
-            res.onSuccess { name ->
-                prefsStore.setLocalAuth(true, name, email.trim())
-                _uiState.update { it.copy(authFeedback = "Welcome back, $name!") }
-            }.onFailure { err ->
-                _uiState.update { it.copy(authFeedback = err.message ?: "Sign-in failed") }
+    private fun startOtpCooldown(seconds: Int = 30) {
+        otpTimerJob?.cancel()
+        otpTimerJob = viewModelScope.launch {
+            for (sec in seconds downTo 0) {
+                _uiState.update { it.copy(otpResendCooldownSec = sec) }
+                if (sec > 0) delay(1_000L)
             }
         }
     }
 
-    fun signUp(email: String, password: String) {
+    fun submitSignIn(email: String, password: String, onSuccess: () -> Unit) {
         viewModelScope.launch {
-            val res = repository.signUpWithEmail(email.trim(), password)
+            _uiState.update { it.copy(authLoading = true, authError = null) }
+            val res = repository.signInWithEmail(email.trim(), password)
             res.onSuccess { name ->
-                prefsStore.setLocalAuth(true, name, email.trim())
-                _uiState.update { it.copy(authFeedback = "Account created for $name!") }
+                prefsStore.markEmailVerified(name, email.trim().lowercase())
+                _uiState.update {
+                    it.copy(
+                        authLoading = false,
+                        authError = null,
+                        authFeedback = "Welcome back, $name!"
+                    )
+                }
+                onSuccess()
             }.onFailure { err ->
-                _uiState.update { it.copy(authFeedback = err.message ?: "Sign-up failed") }
+                _uiState.update {
+                    it.copy(
+                        authLoading = false,
+                        authError = err.message ?: "Invalid email or password."
+                    )
+                }
             }
         }
+    }
+
+    fun submitSignUp(
+        fullName: String,
+        email: String,
+        password: String,
+        onOtpRequired: () -> Unit
+    ) {
+        val cleanName = fullName.trim().ifBlank { email.substringBefore("@") }
+        val cleanEmail = email.trim().lowercase()
+        viewModelScope.launch {
+            _uiState.update { it.copy(authLoading = true, authError = null) }
+            val res = repository.signUpWithEmail(cleanName, cleanEmail, password)
+            res.onSuccess { otpResult ->
+                prefsStore.setPendingVerification(cleanEmail, cleanName)
+                _uiState.update {
+                    it.copy(
+                        authLoading = false,
+                        authError = null,
+                        pendingAuthEmail = cleanEmail,
+                        pendingAuthName = cleanName,
+                        pendingAuthProvider = "email",
+                        otpDevPreviewCode = otpResult.devPreviewCode,
+                        authFeedback = otpResult.message
+                    )
+                }
+                startOtpCooldown(30)
+                onOtpRequired()
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        authLoading = false,
+                        authError = err.message ?: "Could not create account. Please try again."
+                    )
+                }
+            }
+        }
+    }
+
+    fun submitSsoSignIn(
+        providerName: String,
+        email: String,
+        displayName: String,
+        onOtpRequired: () -> Unit
+    ) {
+        val cleanEmail = email.trim().lowercase()
+        val cleanName = displayName.trim().ifBlank { cleanEmail.substringBefore("@") }
+        viewModelScope.launch {
+            _uiState.update { it.copy(authLoading = true, authError = null) }
+            val res = repository.requestGoalPulseOtp(cleanEmail, cleanName, providerName)
+            res.onSuccess { otpResult ->
+                prefsStore.setPendingVerification(cleanEmail, cleanName)
+                _uiState.update {
+                    it.copy(
+                        authLoading = false,
+                        authError = null,
+                        pendingAuthEmail = cleanEmail,
+                        pendingAuthName = cleanName,
+                        pendingAuthProvider = providerName,
+                        otpDevPreviewCode = otpResult.devPreviewCode,
+                        authFeedback = otpResult.message
+                    )
+                }
+                startOtpCooldown(30)
+                onOtpRequired()
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        authLoading = false,
+                        authError = err.message ?: "Could not send verification code."
+                    )
+                }
+            }
+        }
+    }
+
+    fun resendOtp() {
+        val state = _uiState.value
+        val email = state.pendingAuthEmail ?: state.prefs.pendingVerificationEmail ?: return
+        val name = state.pendingAuthName ?: state.prefs.localUserName
+        if (state.otpResendCooldownSec > 0) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(authLoading = true, authError = null) }
+            val res = repository.requestGoalPulseOtp(email, name, state.pendingAuthProvider)
+            res.onSuccess { otpResult ->
+                _uiState.update {
+                    it.copy(
+                        authLoading = false,
+                        otpDevPreviewCode = otpResult.devPreviewCode,
+                        authFeedback = otpResult.message
+                    )
+                }
+                startOtpCooldown(30)
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        authLoading = false,
+                        authError = err.message ?: "Could not resend code."
+                    )
+                }
+            }
+        }
+    }
+
+    fun submitOtpCode(code: String, onVerified: () -> Unit) {
+        val state = _uiState.value
+        val email = state.pendingAuthEmail ?: state.prefs.pendingVerificationEmail ?: return
+        val name = state.pendingAuthName ?: state.prefs.localUserName.ifBlank { email.substringBefore("@") }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(authLoading = true, authError = null) }
+            val res = repository.verifyGoalPulseOtp(email, code)
+            res.onSuccess {
+                otpTimerJob?.cancel()
+                prefsStore.markEmailVerified(name, email)
+                _uiState.update {
+                    it.copy(
+                        authLoading = false,
+                        authError = null,
+                        pendingAuthEmail = null,
+                        pendingAuthName = null,
+                        otpDevPreviewCode = null,
+                        otpResendCooldownSec = 0,
+                        authFeedback = "Email verified! Welcome to GoalPulse, $name."
+                    )
+                }
+                onVerified()
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        authLoading = false,
+                        authError = err.message ?: "Invalid or expired 4-digit code."
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearAuthError() {
+        _uiState.update { it.copy(authError = null) }
     }
 
     fun signOut() {
         viewModelScope.launch {
             repository.signOut()
             prefsStore.setLocalAuth(false, "Guest Fan", null)
-            _uiState.update { it.copy(authFeedback = "Signed out. Continuing as Guest.") }
+            _uiState.update {
+                it.copy(
+                    pendingAuthEmail = null,
+                    otpDevPreviewCode = null,
+                    authFeedback = "Signed out. Continuing as Guest."
+                )
+            }
         }
     }
 
