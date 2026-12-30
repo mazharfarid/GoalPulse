@@ -13,6 +13,9 @@
    - `auth.users` identity record
 5. Local DataStore preferences, poll votes, and FCM tokens are wiped immediately.
 
-## Public Web Deletion URL
-Host a simple form at `https://goalpulse.app/delete-account` that collects the registered email and triggers a verified deletion request handled within 48 hours.
+## Public Web Deletion URL (Google Play Console)
+Use this public URL in **Google Play Console → App content → Account deletion**:
+- **`https://mazharfarid.github.io/GoalPulse/delete-account.html`**
+
+Hosted automatically from [`web/delete-account.html`](../web/delete-account.html) via GitHub Pages (enable **Settings → Pages → Source: GitHub Actions** once in your repo). Includes both a direct account deletion form and an email deletion request fallback (`mazhar_farid44@hotmail.com`, handled within 48 hours).
 

@@ -64,6 +64,7 @@ import com.goalpulse.app.core.model.NotificationPreferences
 import com.goalpulse.app.data.monetization.AdManager
 import com.goalpulse.app.data.monetization.BillingManager
 import com.goalpulse.app.data.monetization.ProPlan
+import com.goalpulse.app.ui.components.CustomTabLauncher
 import com.goalpulse.app.ui.theme.LiveCoral
 import com.goalpulse.app.ui.theme.TrophyGold
 import com.goalpulse.app.ui.viewmodel.GoalPulseUiState
@@ -392,13 +393,26 @@ fun ProfileScreen(
     }
 
     if (showPrivacyDialog) {
+        val ctx = LocalContext.current
         AlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
             title = { Text("Privacy, GDPR & Attribution") },
             text = {
-                Text(
-                    "GoalPulse uses Google UMP Consent before serving ads in the EEA/UK. Trending news shows short attributed summaries and links directly to original publishers. Users may delete their account anytime in-app or via the public deletion URL."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "GoalPulse uses Google UMP Consent before serving ads in the EEA/UK. Trending news shows short attributed summaries and links directly to original publishers. Users may delete their account anytime in-app or via the public deletion portal."
+                    )
+                    OutlinedButton(
+                        onClick = { CustomTabLauncher.openUrl(ctx, "https://mazharfarid.github.io/GoalPulse/privacy.html") },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Open Online Privacy Policy", fontSize = 12.sp) }
+                    OutlinedButton(
+                        onClick = { CustomTabLauncher.openUrl(ctx, "https://mazharfarid.github.io/GoalPulse/delete-account.html") },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Open Web Account Deletion Page", fontSize = 12.sp) }
+                }
             },
             confirmButton = { TextButton(onClick = { showPrivacyDialog = false }) { Text("Close") } }
         )

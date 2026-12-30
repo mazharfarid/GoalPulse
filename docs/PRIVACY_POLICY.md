@@ -14,7 +14,9 @@ GoalPulse ("we", "our") respects your privacy. This policy explains how data is 
 Trending football news displays short headlines, 2-sentence summaries, thumbnails, and publisher attribution. Tapping a story opens the original publisher URL directly inside Chrome Custom Tabs.
 
 ## 3. Account Deletion
-Users may permanently delete their account and all synced data at any time from **Profile → Compliance & Legal → Delete Account**, or via our web deletion portal (`https://goalpulse.app/delete-account`).
+Users may permanently delete their account and all synced data at any time from **Profile → Compliance & Legal → Delete Account**, or via our web deletion portal (`https://mazharfarid.github.io/GoalPulse/delete-account.html`).
+
+Public Privacy Policy URL: `https://mazharfarid.github.io/GoalPulse/privacy.html`.
 
 ## 4. Trademark Disclaimer
 Independent, unofficial app. Not affiliated with or endorsed by FIFA, UEFA, Premier League, MLS, Saudi Pro League, or any club.
