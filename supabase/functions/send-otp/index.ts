@@ -123,10 +123,14 @@ Deno.serve(async (req: Request) => {
     const subject = `${code} is your GoalPulse verification code`;
     const text = `Hi ${displayName}, your 4-digit GoalPulse verification code is ${code}. It expires in 10 minutes.`;
 
-    // Primary provider: Resend
-    const resendKey = Deno.env.get("RESEND_API_KEY");
-    const fromEmail = Deno.env.get("OTP_FROM_EMAIL") ?? "GoalPulse <onboarding@resend.dev>";
+    // Primary provider: Resend (supports both RESEND_API_KEY and resend_api_key casing)
+    const resendKey = Deno.env.get("RESEND_API_KEY") ?? Deno.env.get("resend_api_key");
+    const fromEmail =
+      Deno.env.get("OTP_FROM_EMAIL") ??
+      Deno.env.get("otp_from_email") ??
+      "GoalPulse <onboarding@resend.dev>";
     let sentViaEmail = false;
+    let providerHint = "";
 
     if (resendKey) {
       const res = await fetch("https://api.resend.com/emails", {
@@ -145,12 +149,14 @@ Deno.serve(async (req: Request) => {
       });
       sentViaEmail = res.ok;
       if (!res.ok) {
-        console.warn("Resend email warning:", await res.text());
+        const errText = await res.text();
+        console.warn("Resend email warning:", res.status, errText);
+        providerHint = `Resend returned ${res.status}: ${errText.slice(0, 220)}`;
       }
     }
 
     // Secondary provider: Brevo
-    const brevoKey = Deno.env.get("BREVO_API_KEY");
+    const brevoKey = Deno.env.get("BREVO_API_KEY") ?? Deno.env.get("brevo_api_key");
     if (!sentViaEmail && brevoKey) {
       const senderEmail = fromEmail.match(/<([^>]+)>/)?.[1] ?? "noreply@goalpulse.app";
       const res = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -169,7 +175,9 @@ Deno.serve(async (req: Request) => {
       });
       sentViaEmail = res.ok;
       if (!res.ok) {
-        console.warn("Brevo email warning:", await res.text());
+        const errText = await res.text();
+        console.warn("Brevo email warning:", res.status, errText);
+        providerHint = providerHint || `Brevo returned ${res.status}: ${errText.slice(0, 220)}`;
       }
     }
 
@@ -178,11 +186,13 @@ Deno.serve(async (req: Request) => {
       ok: true,
       email,
       sentViaEmail,
+      resendConfigured: Boolean(resendKey),
       expiresInSeconds: 600,
       ...(allowPreview && !sentViaEmail ? { previewCode: code } : {}),
       message: sentViaEmail
         ? `We sent a 4-digit verification code from GoalPulse to ${email}.`
-        : "Verification code generated. Configure RESEND_API_KEY or BREVO_API_KEY to deliver emails.",
+        : providerHint ||
+          "Verification code generated. Configure RESEND_API_KEY or BREVO_API_KEY to deliver emails.",
     });
   } catch (err) {
     console.error("send-otp error:", err);
