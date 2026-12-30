@@ -3,17 +3,91 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- GoalPulse stylized emerald pulse ring + football core -->
+
+    <!-- Soft emerald aura behind the football -->
+    <path
+        android:fillColor="#00E676"
+        android:fillAlpha="0.16"
+        android:pathData="M54,25.5A25.5,25.5 0 1,0 54,76.5A25.5,25.5 0 1,0 54,25.5z" />
+
+    <!-- Football base sphere (center 54,51 radius 22.5) -->
+    <path
+        android:fillColor="#F4F8FB"
+        android:pathData="M54,28.5A22.5,22.5 0 1,0 54,73.5A22.5,22.5 0 1,0 54,28.5z" />
+
+    <!-- Subtle 3D shading crescent on lower-right side -->
+    <path
+        android:fillColor="#CBD5E1"
+        android:fillAlpha="0.52"
+        android:pathData="M69.9,35.1A22.5,22.5 0 0,1 38.1,66.9A22.5,22.5 0 0,0 69.9,35.1z" />
+
+    <!-- Classic football seams connecting center pentagon to outer ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0F1722"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:pathData="M54,42.8 L54,28.5 M61.8,48.5 L75.4,44.0 M58.8,57.6 L67.2,69.2 M49.2,57.6 L40.8,69.2 M46.2,48.5 L32.6,44.0" />
+
+    <!-- Classic outer dark patches tucked inside football circumference -->
+    <!-- Top patch -->
+    <path
+        android:fillColor="#0F1722"
+        android:pathData="M48.5,29.3 Q54,27.8 59.5,29.3 L57.5,33.6 L50.5,33.6 Z" />
+    <!-- Top-right patch -->
+    <path
+        android:fillColor="#0F1722"
+        android:pathData="M71.5,36.8 Q75.4,41.0 76.2,46.8 L71.8,47.2 L69.2,40.8 Z" />
+    <!-- Bottom-right patch -->
+    <path
+        android:fillColor="#0F1722"
+        android:pathData="M71.4,65.4 Q67.6,70.0 61.8,72.2 L61.2,67.6 L67.2,63.2 Z" />
+    <!-- Bottom-left patch -->
+    <path
+        android:fillColor="#0F1722"
+        android:pathData="M46.2,72.2 Q40.4,70.0 36.6,65.4 L40.8,63.2 L46.8,67.6 Z" />
+    <!-- Top-left patch -->
+    <path
+        android:fillColor="#0F1722"
+        android:pathData="M31.8,46.8 Q32.6,41.0 36.5,36.8 L38.8,40.8 L36.2,47.2 Z" />
+
+    <!-- Center pentagon -->
+    <path
+        android:fillColor="#0F1722"
+        android:pathData="M54,42.8 L61.8,48.5 L58.8,57.6 L49.2,57.6 L46.2,48.5 Z" />
+
+    <!-- Crisp emerald outer rim on the football -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#00E676"
-        android:strokeWidth="5"
+        android:strokeWidth="2.0"
+        android:pathData="M54,28.5A22.5,22.5 0 1,0 54,73.5A22.5,22.5 0 1,0 54,28.5z" />
+
+    <!-- Glowing emerald pulse aura -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00E676"
+        android:strokeAlpha="0.30"
+        android:strokeWidth="7.4"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M24,56 L38,56 L45,38 L54,70 L63,46 L70,56 L84,56" />
-    <path
-        android:fillColor="#00E676"
-        android:pathData="M54,28 A26,26 0 1,0 54,28.01 Z"
-        android:fillAlpha="0.16" />
-</vector>
+        android:pathData="M21,64 L35,64 L41,54 L47,75 L54,43 L60,72 L65,64 L87,64" />
 
+    <!-- Dark separator stroke so the pulse cuts sharply across the football -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#090E13"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M21,64 L35,64 L41,54 L47,75 L54,43 L60,72 L65,64 L87,64" />
+
+    <!-- Electric Emerald foreground pulse wave -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00E676"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M21,64 L35,64 L41,54 L47,75 L54,43 L60,72 L65,64 L87,64" />
+</vector>

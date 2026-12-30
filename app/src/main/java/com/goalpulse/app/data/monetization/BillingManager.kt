@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * 3-Tier Ad-Free Subscription Plans for Google Play Billing (Google Pay, Cards, Play Balance):
  *
- * Package Name: com.goalpulse.app
+ * Package Name: com.mazharfarid.goalpulse
  * Primary Subscription Product ID: "goalpulse_pro"
  *   - Base Plan 1: "pro-1-month"  -> $1.00 / 1 Month  (P1M)
  *   - Base Plan 2: "pro-6-months" -> $5.00 / 6 Months (P6M)
@@ -71,7 +71,7 @@ class BillingManager(
 ) : PurchasesUpdatedListener {
 
     companion object {
-        const val APP_PACKAGE_NAME = "com.goalpulse.app"
+        val APP_PACKAGE_NAME: String = com.goalpulse.app.BuildConfig.APPLICATION_ID
         const val SUBSCRIPTION_PRODUCT_ID = "goalpulse_pro"
     }
 
