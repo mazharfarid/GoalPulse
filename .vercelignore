@@ -1,0 +1,15 @@
+app/
+gradle/
+docs/
+supabase/
+.github/
+.gradle/
+.kotlin/
+*.jks
+*.aab
+*.apk
+*.properties
+*.kts
+gradlew
+gradlew.bat
+PRD.txt
